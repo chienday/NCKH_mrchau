@@ -28,3 +28,52 @@ export async function sendEmailsToCustomersService(date:string){
         console.log(`Sending email to ${customer.email}`);
     });
 }
+
+export async function getAllCustomersService() {
+  const customers = await prisma.customer.findMany({
+    select: {
+      customer_id: true,
+      first_name: true,
+      last_name: true,
+      email: true,
+      phone_number: true,
+      address: true,
+      latitude: true,
+      longitude: true,
+    },
+    orderBy: {
+      createdAt: 'desc'
+    }
+  });
+  return customers;
+}
+
+export async function createCustomerService(
+  first_name: string,
+  last_name: string,
+  email: string,
+  phone_number: string,
+  address: string,
+  latitude: number,
+  longitude: number
+) {
+  try {
+    const newCustomer = await prisma.customer.create({
+      data: {
+        first_name,
+        last_name,
+        email,
+        phone_number,
+        address,
+        latitude,
+        longitude
+      }
+    });
+
+    return newCustomer;
+  } catch (error) {
+    console.error("Error creating customer:", error);
+    throw new Error(`Failed to create customer: ${(error as Error).message}`);
+  }
+}
+

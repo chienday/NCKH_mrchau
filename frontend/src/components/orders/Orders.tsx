@@ -8,6 +8,7 @@ import {
   MapPin,
   Phone,
   Mail,
+  Plus,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 // import { Input } from "@/components/ui/input";
@@ -32,6 +33,7 @@ import { Customer, DriverWithRelations, OrderData } from "@/lib/types";
 import CompletedOrders from "./completedOrders";
 import OngoingOrders from "./ongoingOrders";
 import PendingOrders from "./pendingOrders";
+import { CreateOrderDialog } from "./CreateOrderDialog";
 
 export function Orders() {
   const [completedOrders, setCompletedOrders] = useState<OrderData[]>([]);
@@ -50,6 +52,7 @@ export function Orders() {
   const [selectedDriver, setSelectedDriver] =
     useState<DriverWithRelations | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
 
   const fetchOrderHistory = useCallback(async () => {
     try {
@@ -133,6 +136,10 @@ export function Orders() {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          <Button onClick={() => setIsCreateModalOpen(true)} className="flex items-center gap-2">
+            <Plus className="h-4 w-4" />
+            Create Request
+          </Button>
           {/* <Button variant="outline" disabled={loading}>
             <Download className="h-4 w-4 mr-2" />
             Export
@@ -328,6 +335,12 @@ export function Orders() {
           )}
         </DialogContent>
       </Dialog>
+
+      <CreateOrderDialog 
+        open={isCreateModalOpen} 
+        onOpenChange={setIsCreateModalOpen} 
+        onOrderCreated={fetchOrderHistory} 
+      />
     </div>
   );
 }

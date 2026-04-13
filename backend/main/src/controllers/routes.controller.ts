@@ -119,7 +119,7 @@ export async function bulkAssignRoutes(req: Request, res: Response) {
       })),
       // current_time: new Date().toISOString().split(".")[0],//as the current time for now doing hardcoded so else this shd be
       // current_time: new Date(date).toISOString().split(".")[0], // Use the date provided in the request(shd be this to work)
-      current_time: "2025-05-26T08:00:00",//for now to work we use this
+      current_time: `${date}T08:00:00`,
       deliveries: deliveries
         .filter(
           (delivery: getTommorrowScheduledDeliveries) =>

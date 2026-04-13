@@ -120,6 +120,13 @@ export async function createDriverService(driverData:Omit<Driver, "driver_id" | 
             license_plate: vehicle.license_plate,
           })),
         },
+        driver_location: driverData.start_location_latitude && driverData.start_location_longitude ? {
+          create: {
+            latitude: driverData.start_location_latitude,
+            longitude: driverData.start_location_longitude,
+            timestamp: new Date(),
+          }
+        } : undefined,
       },
       select: {
         driver_id: true,
@@ -140,6 +147,12 @@ export async function createDriverService(driverData:Omit<Driver, "driver_id" | 
             license_plate: true,
           },
         },
+        driver_location: {
+          select: {
+            latitude: true,
+            longitude: true
+          }
+        }
       },
     });
     return newDriver;
@@ -405,11 +418,14 @@ export async function updateDriverLocationService(driver_id:string, location: {
       driver_id: string;
       latitude: number;
       longitude: number;
-    } = await prisma.driverLocation.update({
+    } = await prisma.driverLocation.upsert({
       where: {
         driver_id: driver_id,
       },
-      data: {
+      update: {
+        ...location,
+      },
+      create: {
         ...location,
       },
       select: {

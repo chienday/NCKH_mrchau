@@ -1,5 +1,5 @@
 import { Request, Response } from "express";
-import { getCompleteOrderHistoryService, getDeliveriesByDateService, getDeliveryByIdService, updateDeliveryTimeSlotService } from "../services/deliveries.services";
+import { getCompleteOrderHistoryService, getDeliveriesByDateService, getDeliveryByIdService, updateDeliveryTimeSlotService, createDeliveryService } from "../services/deliveries.services";
 
 export async function getDeliveries(
   req: Request<{}, {}, {}, { date: string }>,
@@ -186,6 +186,44 @@ export async function updateTimeslot(req: Request, res: Response) {
     });
   } catch (error) {
     console.error("Update Timeslot Error:", error);
+    res.status(500).json({
+      success: false,
+      message: "Internal Server Error",
+      error: (error as Error).message,
+    });
+  }
+}
+
+export async function createDelivery(req: Request, res: Response) {
+  try {
+    const { customer_id, dropoff_location, weight, size, priority, delivery_date, delivery_instructions } = req.body;
+
+    if (!customer_id || !dropoff_location || weight === undefined || !size || priority === undefined || !delivery_date) {
+      res.status(400).json({
+        success: false,
+        message: "Missing required fields",
+        data: null,
+      });
+      return;
+    }
+
+    const newDelivery = await createDeliveryService(
+      customer_id,
+      dropoff_location,
+      Number(weight),
+      size,
+      Number(priority),
+      delivery_date,
+      delivery_instructions
+    );
+
+    res.status(201).json({
+      success: true,
+      message: "Delivery created successfully",
+      data: newDelivery,
+    });
+  } catch (error) {
+    console.error("Create Delivery Error:", error);
     res.status(500).json({
       success: false,
       message: "Internal Server Error",

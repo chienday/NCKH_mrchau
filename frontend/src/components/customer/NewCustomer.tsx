@@ -13,7 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
-import { Calendar, Edit, Mail } from "lucide-react";
+import { Calendar, Edit, Mail, Plus } from "lucide-react";
 // import { AssignDriverDialog } from "./AssignDriverDialog";
 import { getTomorrowScheduledDeliveries } from "@/lib/clientSideDataServices";
 import {
@@ -24,6 +24,7 @@ import {
 import { CustomerModal } from "@/components/assign/CustomerModal";
 // import { DriverModal } from "@/components/assign/DriverModal";
 import { EditTimeSlotDialog } from "./EditTimeSlotDialog";
+import { CreateCustomerDialog } from "./CreateCustomerDialog";
 import { sendEmailsToCustomers } from "@/lib/clientSideDataServices";
 import { formatDateForFetching } from "@/lib/utils";
 
@@ -85,6 +86,7 @@ export function Customer() {
 
   // Modal states
   const [showCustomerModal, setShowCustomerModal] = useState(false);
+  const [isCreateCustomerOpen, setIsCreateCustomerOpen] = useState(false);
   //   const [showDriverModal, setShowDriverModal] = useState(false);
   const [selectedCustomer, setSelectedCustomer] = useState<
     getTommorrowScheduledDeliveries["customer"] | null
@@ -214,7 +216,11 @@ export function Customer() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button onClick={handleSendEmails} className="gap-2">
+          <Button onClick={() => setIsCreateCustomerOpen(true)} className="flex items-center gap-2">
+            <Plus className="h-4 w-4" />
+            Create Customer
+          </Button>
+          <Button onClick={handleSendEmails} className="gap-2" variant="outline">
             <Mail className="h-4 w-4" />
             Send Emails to Customers
           </Button>
@@ -349,6 +355,16 @@ export function Customer() {
           }}
         />
       )} */}
+
+      <CreateCustomerDialog
+        open={isCreateCustomerOpen}
+        onOpenChange={setIsCreateCustomerOpen}
+        onCustomerCreated={() => {
+            // Customer is created, we can refresh something if we want.
+            // Currently this page shows Deliveries, so we don't necessarily need to refresh deliveries unless we want to.
+            // We just let the sonner Toast handle the success message.
+        }}
+      />
     </div>
   );
 }

@@ -38,21 +38,6 @@
 //         apiKey={process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY as string}
 //       >
 //         <Map
-//           defaultCenter={
-//             markers[0]?.position || { lat: 13.340881, lng: 74.742142 }
-//           }
-//           defaultZoom={12}
-//           gestureHandling="greedy"
-//           disableDefaultUI={false}
-//           mapId={process.env.NEXT_PUBLIC_GOOGLE_MAPS_ID as string}
-//         >
-//           {markers.map((marker) => (
-//             <AdvancedMarker
-//               key={marker.id}
-//               position={marker.position}
-//               onClick={() => setSelectedMarker(marker)}
-//             >
-//               <Pin
 //                 background={marker.id === selectedMarker?.id ? "red" : "blue"}
 //               />
 //             </AdvancedMarker>

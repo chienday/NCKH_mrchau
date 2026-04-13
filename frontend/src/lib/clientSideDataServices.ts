@@ -64,6 +64,31 @@ export async function getOrderHistory() {
   throw new Error(data.message);
 }
 
+export async function getAllCustomers() {
+  const res = await axios.get(`${backendURL}/customer/all`);
+  if (res.data.success) {
+    return res.data.data;
+  }
+  throw new Error(res.data.message);
+}
+
+export async function createOrder(orderData: any) {
+  const res = await axios.post(`${backendURL}/delivery`, orderData);
+  if (res.data.success) {
+    return res.data.data;
+  }
+  throw new Error(res.data.message);
+}
+
+export async function createCustomer(customerData: any) {
+  const res = await axios.post(`${backendURL}/customer`, customerData);
+  if (res.data.success) {
+    return res.data.data;
+  }
+  throw new Error(res.data.message);
+}
+
+
 export async function getDashboardStats() {
   const res = await axios.get(`${backendURL}/dashboard/stats`);
   return res;

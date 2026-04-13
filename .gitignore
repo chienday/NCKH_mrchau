@@ -1,6 +1,9 @@
 delivery_env/
 venv/
-.pyc
+*.pyc
+__pycache__/
 logs/
-.env
+.env*
 node_modules/
+.vscode/
+.ipynb_checkpoints/

@@ -256,6 +256,7 @@ import Image from "next/image";
 import { getDriversData } from "@/lib/fetchDataService";
 import { getAllDrivers } from "@/lib/types";
 import { toast } from "sonner";
+import { websocketService } from "@/lib/webSocketService";
 
 // Define the driver status type
 export type DriverStatus = "active" | "inactive" | "break" | "offline";
@@ -347,6 +348,48 @@ export function Tracking() {
   useEffect(() => {
     fetchDrivers(true);
   }, [fetchDrivers]);
+
+  // Handle real-time location updates via WebSocket
+  useEffect(() => {
+    console.log("Initializing WebSocket for real-time tracking...");
+    
+    // Connect to WebSocket server
+    websocketService.connect();
+
+    // Register callback for location updates
+    websocketService.onLocationUpdate((update) => {
+      console.log("Live update for driver:", update.driverId, update.latitude, update.longitude);
+      
+      setDriversData((prevDrivers) => {
+        // update the specific driver's location in the list
+        return prevDrivers.map((driver) => {
+          if (driver.driver_id === update.driverId) {
+            console.log(`Updating state for driver ${driver.driver_id}`);
+            return {
+              ...driver,
+              driver_location: [
+                {
+                  ...driver.driver_location?.[0],
+                  latitude: update.latitude,
+                  longitude: update.longitude,
+                  timestamp: new Date()
+                },
+                ...(driver.driver_location?.slice(1) || []),
+              ]
+            };
+          }
+          return driver;
+        });
+      });
+    });
+
+    // Cleanup on unmount
+    return () => {
+      console.log("Cleaning up WebSocket listeners...");
+      websocketService.offLocationUpdate();
+      // We don't disconnect() here in case other parts of the app use it
+    };
+  }, []);
 
   // Filter drivers based on search query
   const filteredDrivers = searchQuery

@@ -299,6 +299,36 @@ export async function getCompleteOrderHistoryService() {
       ],
     });
 
+    // Get unassigned deliveries (from Delivery table but NOT in DeliveryQueue or OrderHistory)
+    const unassignedDeliveries = await prisma.delivery.findMany({
+      where: {
+        DeliveryQueue: { none: {} },
+        OrderHistory: { none: {} },
+      },
+      include: {
+        customer: {
+          select: {
+            first_name: true,
+            last_name: true,
+            email: true,
+            phone_number: true,
+            address: true,
+            customer_id: true,
+          },
+        },
+        time_slot: {
+          select: {
+            start_time: true,
+            end_time: true,
+          },
+        },
+      },
+      orderBy: {
+        delivery_date: "desc",
+      },
+    });
+
+
     // Transform completed order history data
     const completedOrdersData = orderHistory.map((order) => ({
       order_id: order.order_id,
@@ -378,21 +408,51 @@ export async function getCompleteOrderHistoryService() {
       delivery_date: queue.delivery.delivery_date, // Include delivery date for pending orders
     }));
 
+    // Transform unassigned deliveries data
+    const unassignedOrdersData = unassignedDeliveries.map((delivery) => ({
+      queue_id: null,
+      delivery_id: delivery.delivery_id,
+      status: "pending",
+      delivery_status: "unassigned",
+      delivery: {
+        dropoff_location: delivery.dropoff_location,
+        priority: delivery.priority,
+        weight: delivery.weight,
+        size: delivery.size,
+        delivery_instructions: delivery.delivery_instructions,
+        delivery_date: delivery.delivery_date,
+      },
+      customer: delivery.customer,
+      driver: null,
+      preferred_time: delivery.time_slot
+        ? `${delivery.time_slot.start_time} - ${delivery.time_slot.end_time}`
+        : null,
+      queue_date: delivery.createdAt,
+      position: null,
+      completed_time: null,
+      delivery_duration: null,
+      delivery_distance: null,
+      delivery_date: delivery.delivery_date,
+    }));
+
+    // Combine assigned pending with unassigned
+    const allPendingOrders = [...pendingOrdersData, ...unassignedOrdersData];
+
     // Return combined data
-    return  {
-        completed: completedOrdersData,
-        ongoing: ongoingOrdersData,
-        pending: pendingOrdersData,
-        summary: {
-          total_completed: completedOrdersData.length,
-          total_ongoing: ongoingOrdersData.length,
-          total_pending: pendingOrdersData.length,
-          total_orders:
-            completedOrdersData.length +
-            ongoingOrdersData.length +
-            pendingOrdersData.length,
-        },
-      };
+    return {
+      completed: completedOrdersData,
+      ongoing: ongoingOrdersData,
+      pending: allPendingOrders,
+      summary: {
+        total_completed: completedOrdersData.length,
+        total_ongoing: ongoingOrdersData.length,
+        total_pending: allPendingOrders.length,
+        total_orders:
+          completedOrdersData.length +
+          ongoingOrdersData.length +
+          allPendingOrders.length,
+      },
+    };
   } catch (error) {
     console.error("Error fetching complete order history:", error);
     return {
@@ -568,3 +628,48 @@ export async function updateDeliveryTimeSlotService(
     );
   }
 }
+
+export async function createDeliveryService(
+  customer_id: string,
+  dropoff_location: string,
+  weight: number,
+  size: string,
+  priority: number,
+  delivery_date: string,
+  delivery_instructions?: string
+) {
+  try {
+    // Basic geocoding placeholder (Using fixed coordinates if no real geocoding)
+    // Normally you'd call Google Maps Geocoding API here. We'll use 0,0 or look up the customer's coordinates.
+    const customer = await prisma.customer.findUnique({
+      where: { customer_id: customer_id },
+      select: { latitude: true, longitude: true }
+    });
+
+    const lat = customer?.latitude ?? 20.0;
+    const lng = customer?.longitude ?? 105.0;
+
+    const newDelivery = await prisma.delivery.create({
+      data: {
+        customer_id: customer_id,
+        dropoff_location: dropoff_location,
+        weight: weight,
+        size: size,
+        priority: priority,
+        delivery_date: new Date(delivery_date),
+        delivery_instructions: delivery_instructions,
+        latitude: lat,
+        longitude: lng,
+      },
+    });
+
+    // Also create a "pending" entry in OrderHistory so it shows up in "Pending Orders" tab if that's how it's queried
+    // Actually, Pending orders come from DeliveryQueue in the frontend query, but without a driver it might not show up.
+    // Let's just return the new delivery.
+    return newDelivery;
+  } catch (error) {
+    console.error("Error creating delivery:", error);
+    throw new Error(`Failed to create delivery: ${(error as Error).message}`);
+  }
+}
+

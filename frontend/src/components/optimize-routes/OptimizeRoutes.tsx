@@ -1219,7 +1219,7 @@ export function OptimizeRoutes() {
                         defaultZoom={12}
                         gestureHandling="greedy"
                         disableDefaultUI={false}
-                        mapId={process.env.NEXT_PUBLIC_GOOGLE_MAPS_ID as string}
+                        mapId={process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID as string}
                         zoomControl={true}
                         fullscreenControl={true}
                         draggable={true}

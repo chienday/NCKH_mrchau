@@ -1,5 +1,5 @@
 import { Request, Response } from "express";
-import { getCustomerDetailsService, sendEmailsToCustomersService } from "../services/customer.services";
+import { getCustomerDetailsService, sendEmailsToCustomersService, getAllCustomersService, createCustomerService } from "../services/customer.services";
 
 export async function getCustomerDetails(req:Request, res:Response){
     try {
@@ -59,4 +59,59 @@ export async function sendEmailsToCustomers(req:Request, res:Response){
             data: null,
         });
     }
+}
+
+export async function getAllCustomers(req: Request, res: Response) {
+    try {
+        const customers = await getAllCustomersService();
+        res.status(200).json({
+            success: true,
+            message: "Customers retrieved successfully",
+            data: customers,
+        });
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: "Internal server error",
+            data: null,
+        });
+    }
+}
+
+export async function createCustomer(req: Request, res: Response) {
+  try {
+    const { first_name, last_name, email, phone_number, address, latitude, longitude } = req.body;
+
+    if (!first_name || !email || !phone_number || latitude === undefined || longitude === undefined) {
+      res.status(400).json({
+        success: false,
+        message: "Missing required fields",
+        data: null,
+      });
+      return;
+    }
+
+    const newCustomer = await createCustomerService(
+      first_name,
+      last_name || "",
+      email,
+      phone_number,
+      address || "",
+      Number(latitude),
+      Number(longitude)
+    );
+
+    res.status(201).json({
+      success: true,
+      message: "Customer created successfully",
+      data: newCustomer,
+    });
+  } catch (error) {
+    console.error("Create Customer Error:", error);
+    res.status(500).json({
+      success: false,
+      message: "Internal Server Error",
+      error: (error as Error).message,
+    });
+  }
 }

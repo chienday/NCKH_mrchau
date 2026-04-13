@@ -59,8 +59,8 @@ const PendingOrders = ({
           ))
         ) : pendingOrders.length > 0 ? (
           pendingOrders.map((order) => (
-            <TableRow key={order.queue_id}>
-              <TableCell>{order.queue_id}</TableCell>
+            <TableRow key={order.delivery_id}>
+              <TableCell>{order.queue_id || "Unassigned"}</TableCell>
               <TableCell>
                 <div className="flex items-center gap-2">
                   <User className="h-4 w-4 text-muted-foreground" />
@@ -75,12 +75,16 @@ const PendingOrders = ({
               <TableCell>
                 <div className="flex items-center gap-2">
                   <Car className="h-4 w-4 text-muted-foreground" />
-                  <span
-                    className="cursor-pointer hover:underline"
-                    onClick={() => setSelectedDriver(order.driver)}
-                  >
-                    {order.driver.first_name} {order.driver.last_name}
-                  </span>
+                  {order.driver ? (
+                    <span
+                      className="cursor-pointer hover:underline"
+                      onClick={() => setSelectedDriver(order.driver)}
+                    >
+                      {order.driver.first_name} {order.driver.last_name}
+                    </span>
+                  ) : (
+                    <span className="text-muted-foreground italic">Not Assigned</span>
+                  )}
                 </div>
               </TableCell>
               <TableCell>{order.delivery.dropoff_location}</TableCell>
