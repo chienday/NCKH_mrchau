@@ -126,39 +126,79 @@ export async function bulkAssignRoutes(req: Request, res: Response) {
             delivery.Assignment.length === 0
         )
         .map((delivery: getTommorrowScheduledDeliveries) => {
-          // Parse preferred time slot
-          const [startTime, endTime] = delivery.preffered_time.split(" - ");
-          const deliveryDate = new Date(date);
+          try {
+            // Parse preferred time slot with AM/PM support
+            const [startTime, endTime] = delivery.preffered_time.split(" - ");
+            console.log("Processing delivery:", delivery.delivery_id);
+            console.log("Preferred time string:", delivery.preffered_time);
+            console.log("Start time:", startTime, "End time:", endTime);
+            console.log("Date param:", date);
+            
+            const deliveryDate = new Date(date);
+            console.log("Delivery date object:", deliveryDate);
 
-          const startDateTime = new Date(deliveryDate);
-          const [startHour, startMinute] = startTime.split(":").map(Number);
-          startDateTime.setHours(startHour, startMinute, 0, 0);
+            // Helper function to parse time with AM/PM
+            const parseTime12to24 = (timeStr: string): { hour: number; minute: number } => {
+              const time = timeStr.trim();
+              const ampmMatch = time.match(/([AP]M)$/i);
+              const isPM = ampmMatch && ampmMatch[1].toUpperCase() === "PM";
+              const isAM = ampmMatch && ampmMatch[1].toUpperCase() === "AM";
+              
+              const timeWithoutAMPM = ampmMatch ? time.slice(0, -2).trim() : time;
+              const [hourStr, minuteStr] = timeWithoutAMPM.split(":");
+              let hour = parseInt(hourStr, 10);
+              const minute = parseInt(minuteStr || "0", 10);
+              
+              console.log(`Parsing "${timeStr}": hourStr=${hourStr}, minuteStr=${minuteStr}, hour=${hour}, minute=${minute}, isPM=${isPM}, isAM=${isAM}`);
+              
+              // Convert to 24-hour format if AM/PM is provided
+              if (isPM && hour !== 12) {
+                hour += 12;
+              } else if (isAM && hour === 12) {
+                hour = 0;
+              }
+              
+              console.log(`After conversion: hour=${hour}`);
+              return { hour, minute };
+            };
 
-          const endDateTime = new Date(deliveryDate);
-          const [endHour, endMinute] = endTime.split(":").map(Number);
-          endDateTime.setHours(endHour, endMinute, 0, 0);
+            const { hour: startHour, minute: startMinute } = parseTime12to24(startTime);
+            const { hour: endHour, minute: endMinute } = parseTime12to24(endTime);
 
-          return {
-            id: delivery.delivery_id,
-            customer:
-              delivery.customer.first_name +
-              " " +
-              (delivery.customer.last_name || ""),
-            location: {
-              lat: delivery.customer.latitude as number,
-              lng: delivery.customer.longitude as number,
-              address: delivery.dropoff_location,
-            },
-            time_window: {
-              start: startDateTime.toISOString().split(".")[0],
-              end: endDateTime.toISOString().split(".")[0],
-            },
-            package_details: {
-              weight: delivery.weight as number,
-              size: delivery.size as string,
-              description: `Priority ${delivery.priority} delivery`,
-            },
-          };
+            const startDateTime = new Date(deliveryDate);
+            console.log("Before setHours - startDateTime:", startDateTime);
+            startDateTime.setHours(startHour, startMinute, 0, 0);
+            console.log("After setHours - startDateTime:", startDateTime);
+
+            const endDateTime = new Date(deliveryDate);
+            endDateTime.setHours(endHour, endMinute, 0, 0);
+            console.log("After setHours - endDateTime:", endDateTime);
+
+            return {
+              id: delivery.delivery_id,
+              customer:
+                delivery.customer.first_name +
+                " " +
+                (delivery.customer.last_name || ""),
+              location: {
+                lat: delivery.customer.latitude as number,
+                lng: delivery.customer.longitude as number,
+                address: delivery.dropoff_location,
+              },
+              time_window: {
+                start: startDateTime.toISOString().split(".")[0],
+                end: endDateTime.toISOString().split(".")[0],
+              },
+              package_details: {
+                weight: delivery.weight as number,
+                size: delivery.size as string,
+                description: `Priority ${delivery.priority} delivery`,
+              },
+            };
+          } catch (error) {
+            console.error("Error processing delivery:", delivery.delivery_id, error);
+            throw error;
+          }
         }),
     };
     console.log("Optimization Request:", optimizationRequest.deliveries);
@@ -172,7 +212,7 @@ export async function bulkAssignRoutes(req: Request, res: Response) {
     );
     // Call the optimization service
     const optimizationResponse = await axios.post(
-      `${process.env.OPTIMIZATION_SERVICE_URL}/optimize-multi-route`,
+      `${process.env.OPTIMIZATION_SERVICE_URL}optimize-multi-route`,
       optimizationRequest,
       {
         headers: {
@@ -265,59 +305,58 @@ export async function bulkAssignRoutes(req: Request, res: Response) {
     const routes = [];
 
     for (const route of optimizedRoutes) {
-      // Create route record
-      const routeRecord = await prisma.route.create({
-        data: {
-          driver_id: route.driver_id,
-          delivery_id: route.deliveries[0]?.delivery_id || "", // Primary delivery
-          route_details: {
-            driver_id: route.driver_id,
-            driver_name: route.driver_name,
-            deliveries: route.deliveries,
-            route_geometry: route.route_geometry,
-            total_deliveries: route.total_deliveries,
-            start_time: route.start_time,
-            estimated_end_time: route.estimated_end_time,
-            waypoints: route.route_geometry.waypoints,
-            total_distance: route.route_geometry.total_distance,
-            total_duration: route.route_geometry.total_duration,
-          },
-        },
-      });
-
-      routes.push(routeRecord);
-
-      // Create assignments for each delivery in this route
-      for (const delivery of route.deliveries) {
-        const assignment = await prisma.assignment.create({
+      try {
+        // Create route record
+        const routeRecord = await prisma.route.create({
           data: {
-            delivery_id: delivery.delivery_id,
             driver_id: route.driver_id,
-            route_id: routeRecord.route_id,
-            assigned_at: new Date(),
-            sequence_order: delivery.sequence,
-            expected_arrival_time: new Date(delivery.estimated_arrival),
+            delivery_id: route.deliveries[0]?.delivery_id || "", // Primary delivery
+            route_details: {
+              driver_id: route.driver_id,
+              driver_name: route.driver_name,
+              deliveries: route.deliveries,
+              route_geometry: route.route_geometry,
+              total_deliveries: route.total_deliveries,
+              start_time: route.start_time,
+              estimated_end_time: route.estimated_end_time,
+              waypoints: route.route_geometry.waypoints,
+              total_distance: route.route_geometry.total_distance,
+              total_duration: route.route_geometry.total_duration,
+            },
           },
         });
 
-        assignments.push(assignment);
+        routes.push(routeRecord);
 
-        // Update delivery status
-        //   await prisma.delivery.update({
-        //     where: { delivery_id: delivery.delivery_id },
-        //     data: { status: "ASSIGNED" },
-        //   });
-        // Create delivery queue entry so that we can see that for the driver
-        await prisma.deliveryQueue.create({
-          data: {
-            delivery_id: delivery.delivery_id,
-            driver_id: route.driver_id,
-            // date: date, //this date is the date of delivery, shd be converted to iso-8601 format
-            date: new Date(date).toISOString(),
-            position: delivery.sequence,
-            status: "pending",
-          },
-        });
+        // Create assignments for each delivery in this route
+        for (const delivery of route.deliveries) {
+          const assignment = await prisma.assignment.create({
+            data: {
+              delivery_id: delivery.delivery_id,
+              driver_id: route.driver_id,
+              route_id: routeRecord.route_id,
+              assigned_at: new Date(),
+              sequence_order: delivery.sequence,
+              expected_arrival_time: new Date(delivery.estimated_arrival),
+            },
+          });
+
+          assignments.push(assignment);
+
+          // Create delivery queue entry so that we can see that for the driver
+          await prisma.deliveryQueue.create({
+            data: {
+              delivery_id: delivery.delivery_id,
+              driver_id: route.driver_id,
+              date: new Date(date).toISOString(),
+              position: delivery.sequence,
+              status: "pending",
+            },
+          });
+        }
+      } catch (dbError) {
+        console.warn(`Database error for route ${route.driver_id}:`, dbError instanceof Error ? dbError.message : String(dbError));
+        // Continue processing other routes even if one fails
       }
     }
 
@@ -861,5 +900,141 @@ export async function optimizeRoute(req: Request, res: Response) {
       });
   } catch (error) {
     res.status(500).json({ error: "Failed to optimize route" });
+  }
+}
+
+// Manual assignment endpoint - assign a single delivery to a driver
+export async function manualAssignDelivery(req: Request, res: Response) {
+  try {
+    const { delivery_id, driver_id, date } = req.body;
+
+    // Validate input
+    if (!delivery_id || !driver_id || !date) {
+      res.status(400).json({
+        success: false,
+        message: "delivery_id, driver_id, and date are required",
+        data: null,
+      });
+      return;
+    }
+
+    // Check if delivery exists
+    const delivery = await prisma.delivery.findUnique({
+      where: { delivery_id },
+      include: {
+        customer: true,
+        time_slot: true,
+      },
+    });
+
+    if (!delivery) {
+      res.status(404).json({
+        success: false,
+        message: `Delivery ${delivery_id} not found`,
+        data: null,
+      });
+      return;
+    }
+
+    // Check if driver exists and is active
+    const driver = await prisma.driver.findUnique({
+      where: { driver_id },
+    });
+
+    if (!driver || driver.status !== "ACTIVE") {
+      res.status(404).json({
+        success: false,
+        message: `Driver ${driver_id} not found or inactive`,
+        data: null,
+      });
+      return;
+    }
+
+    // Check if delivery is already assigned
+    const existingAssignment = await prisma.assignment.findFirst({
+      where: { delivery_id },
+    });
+
+    if (existingAssignment) {
+      res.status(400).json({
+        success: false,
+        message: `Delivery ${delivery_id} is already assigned to another driver`,
+        data: null,
+      });
+      return;
+    }
+
+    // Create route record first (required for assignment)
+    const route = await prisma.route.create({
+      data: {
+        driver_id,
+        delivery_id,
+        route_details: {
+          driver_id,
+          driver_name: `${driver.first_name} ${driver.last_name}`,
+          deliveries: [
+            {
+              delivery_id,
+              sequence: 1,
+              estimated_arrival: new Date(date).toISOString(),
+              travel_time_from_previous: 0,
+            },
+          ],
+          route_geometry: {
+            waypoints: [
+              {
+                lat: delivery.customer.latitude || 0,
+                lng: delivery.customer.longitude || 0,
+                address: delivery.dropoff_location,
+              },
+            ],
+            total_distance: 0,
+            total_duration: 0,
+          },
+          total_deliveries: 1,
+          start_time: new Date(date).toISOString(),
+          estimated_end_time: new Date(date).toISOString(),
+        },
+      },
+    });
+
+    // Create assignment with route_id
+    const assignment = await prisma.assignment.create({
+      data: {
+        delivery_id,
+        driver_id,
+        route_id: route.route_id,
+        assigned_at: new Date(),
+        sequence_order: 1,
+        expected_arrival_time: new Date(date),
+      },
+    });
+
+    // Create delivery queue entry
+    await prisma.deliveryQueue.create({
+      data: {
+        delivery_id,
+        driver_id,
+        date: new Date(date).toISOString(),
+        position: 1,
+        status: "pending",
+      },
+    });
+    res.status(200).json({
+      success: true,
+      status: "success",
+      message: `Delivery ${delivery_id} manually assigned to driver ${driver.first_name} ${driver.last_name}`,
+      data: {
+        assignment,
+        route,
+      },
+    });
+  } catch (error) {
+    console.error("Error in manualAssignDelivery:", error);
+    res.status(500).json({
+      success: false,
+      message: error instanceof Error ? error.message : "Failed to assign delivery",
+      data: null,
+    });
   }
 }

@@ -1,13 +1,11 @@
 import { DeliveryQueueForDriver, DeliveryStatus } from "@/types";
 import { AntDesign, Ionicons } from "@expo/vector-icons";
-import polyline from "@mapbox/polyline";
-import Constants from "expo-constants";
 import React, { useEffect, useState, useCallback } from "react";
 import { Linking, Text, TouchableOpacity, View, Alert } from "react-native";
 import MapView, {
   Marker,
   Polyline,
-  PROVIDER_GOOGLE,
+  UrlTile,
   Region,
 } from "react-native-maps";
 import { Button, Card } from "react-native-paper";
@@ -55,9 +53,6 @@ export default function DeliveryMap({ delivery, setDeliveryStatus, deliveryStatu
     try {
       setIsLoading(true);
 
-      const origin = encodeURIComponent(currentLocation);
-      const destination = encodeURIComponent(delivery.dropoff_location);
-
       // Get coordinates for both origin and destination
       const [originCoordsResult, destinationCoordsResult] = await Promise.all([
         getCoordinates(currentLocation),
@@ -91,33 +86,31 @@ export default function DeliveryMap({ delivery, setDeliveryStatus, deliveryStatu
         });
       }
 
-      // Fetch route from Google Directions API
-      const apiKey = Constants?.expoConfig?.extra?.googleMapsApiKey as string;
-
-      if (!apiKey) {
-        console.error("Google Maps API key not found");
+      if (!originCoordsResult || !destinationCoordsResult) {
         return;
       }
 
-      const directionsUrl = `https://maps.googleapis.com/maps/api/directions/json?origin=${origin}&destination=${destination}&key=${apiKey}&mode=driving`;
+      // Fetch route from public OSRM API
+      const directionsUrl = `https://router.project-osrm.org/route/v1/driving/${originCoordsResult.longitude},${originCoordsResult.latitude};${destinationCoordsResult.longitude},${destinationCoordsResult.latitude}?overview=full&geometries=geojson&steps=false`;
 
       const response = await fetch(directionsUrl);
       const data = await response.json();
 
-      if (data.status === "OK" && data.routes?.length > 0) {
-        const points = polyline.decode(data.routes[0].overview_polyline.points);
-        const coords = points.map(([lat, lng]: [number, number]) => ({
-          latitude: lat,
-          longitude: lng,
-        }));
+      if (data.code === "Ok" && data.routes?.length > 0) {
+        const coords = data.routes[0].geometry.coordinates.map(
+          ([lng, lat]: [number, number]) => ({
+            latitude: lat,
+            longitude: lng,
+          })
+        );
         setRouteCoords(coords);
 
         // Extract duration for ETA
-        if (data.routes[0].legs?.[0]?.duration?.text) {
-          setEta(data.routes[0].legs[0].duration.text);
+        if (typeof data.routes[0].duration === "number") {
+          setEta(formatEtaFromSeconds(data.routes[0].duration));
         }
       } else {
-        console.error("Directions API error:", data.status, data.error_message);
+        console.error("OSRM route error:", data.code, data.message);
       }
     } catch (error) {
       console.error("Error fetching route:", error);
@@ -148,8 +141,7 @@ export default function DeliveryMap({ delivery, setDeliveryStatus, deliveryStatu
     }
   }, [delivery, eta]);
 
-  // Google Maps navigation function (keeping your commented implementation)
-  const openGoogleMapsNavigation = () => {
+  const openNavigation = () => {
     setDeliveryStatus(DeliveryStatus.in_progress);
     // const origin = `${originCoords.latitude},${originCoords.longitude}`;
     // const destination = `${destCoords.latitude},${destCoords.longitude}`;
@@ -187,12 +179,12 @@ export default function DeliveryMap({ delivery, setDeliveryStatus, deliveryStatu
     }
 
     const destination = `${destinationCoords.latitude},${destinationCoords.longitude}`;
-    const url = `google.navigation:q=${destination}&mode=d`;
+    const url = `geo:${destination}?z=16&q=${destination}`;
 
     Linking.openURL(url).catch((err) => {
       console.error("Failed to launch navigation:", err);
-      // Fallback to web Google Maps
-      const webUrl = `https://www.google.com/maps/dir/?api=1&origin=${originCoords.latitude},${originCoords.longitude}&destination=${destination}&travelmode=driving`;
+      // Fallback to web OSM directions
+      const webUrl = `https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=${originCoords.latitude}%2C${originCoords.longitude}%3B${destinationCoords.latitude}%2C${destinationCoords.longitude}`;
       Linking.openURL(webUrl);
     });
   };
@@ -260,7 +252,6 @@ export default function DeliveryMap({ delivery, setDeliveryStatus, deliveryStatu
         <View style={{ height: 420 }}>
           <MapView
             style={{ flex: 1 }}
-            provider={PROVIDER_GOOGLE}
             region={region}
             showsUserLocation={true}
             showsMyLocationButton={true}
@@ -269,6 +260,10 @@ export default function DeliveryMap({ delivery, setDeliveryStatus, deliveryStatu
             zoomControlEnabled={true}
             loadingEnabled={isLoading}
           >
+            <UrlTile
+              urlTemplate="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+              maximumZ={19}
+            />
             {/* Origin Marker */}
             <Marker
               coordinate={originCoords}
@@ -295,7 +290,6 @@ export default function DeliveryMap({ delivery, setDeliveryStatus, deliveryStatu
                 coordinates={routeCoords}
                 strokeWidth={4}
                 strokeColor="#2563eb"
-                lineDashPattern={[1]}
               />
             )}
           </MapView>
@@ -325,7 +319,7 @@ export default function DeliveryMap({ delivery, setDeliveryStatus, deliveryStatu
               {(deliveryStatus === DeliveryStatus.pending ||
                 deliveryStatus === DeliveryStatus.in_progress) && (
                 <TouchableOpacity
-                  onPress={openGoogleMapsNavigation}
+                  onPress={openNavigation}
                   disabled={!destinationCoords}
                 >
                   <Button
@@ -416,32 +410,45 @@ export default function DeliveryMap({ delivery, setDeliveryStatus, deliveryStatu
 }
 
 const getCoordinates = async (address: string): Promise<Coordinates | null> => {
-  const apiKey = Constants?.expoConfig?.extra?.googleMapsApiKey;
-
-  if (!apiKey) {
-    console.error("Google Maps API key not found");
-    return null;
-  }
-
   const encodedAddress = encodeURIComponent(address);
-  const url = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodedAddress}&key=${apiKey}`;
+  const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=in&q=${encodedAddress}`;
 
   try {
-    const response = await fetch(url);
+    const response = await fetch(url, {
+      headers: {
+        Accept: "application/json",
+        "User-Agent": "MargaDarshiDriverApp/1.0",
+      },
+    });
     const data = await response.json();
 
-    if (data.status === "OK" && data.results?.length > 0) {
-      const location = data.results[0].geometry.location;
+    if (Array.isArray(data) && data.length > 0) {
       return {
-        latitude: location.lat,
-        longitude: location.lng,
+        latitude: Number(data[0].lat),
+        longitude: Number(data[0].lon),
       };
     } else {
-      console.error("Geocoding error:", data.status, data.error_message);
+      console.error("Nominatim geocoding returned no results");
       return null;
     }
   } catch (error) {
     console.error("Error fetching coordinates:", error);
     return null;
   }
+};
+
+const formatEtaFromSeconds = (durationSeconds: number) => {
+  const totalMinutes = Math.max(1, Math.round(durationSeconds / 60));
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+
+  if (hours === 0) {
+    return `${totalMinutes} minutes`;
+  }
+
+  if (minutes === 0) {
+    return `${hours} hour${hours > 1 ? "s" : ""}`;
+  }
+
+  return `${hours}h ${minutes}m`;
 };

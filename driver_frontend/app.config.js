@@ -4,7 +4,6 @@ export default {
     name: "MargaDarshi Driver App",
     slug: "MargaDarshiDriverApp",
     extra: {
-      googleMapsApiKey: process.env.GOOGLE_MAPS_API_KEY,
       openWeatherApiKey: process.env.OPENWEATHERMAPS_API_KEY,
     },
     version: "1.0.0",
@@ -15,9 +14,6 @@ export default {
     newArchEnabled: true,
     ios: {
       supportsTablet: true,
-      config: {
-        googleMapsApiKey: process.env.GOOGLE_MAPS_API_KEY,
-      },
       infoPlist: {
         NSLocationWhenInUseUsageDescription:
           "This app needs access to your location for showing maps.",
@@ -29,11 +25,6 @@ export default {
         backgroundColor: "#ffffff",
       },
       edgeToEdgeEnabled: true,
-      config: {
-        googleMaps: {
-          apiKey: process.env.GOOGLE_MAPS_API_KEY,
-        },
-      },
       permissions: [
         "ACCESS_FINE_LOCATION",
         "ACCESS_COARSE_LOCATION",

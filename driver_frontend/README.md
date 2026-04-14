@@ -7,7 +7,7 @@ A React Native delivery driver application built with Expo, featuring real-time 
 - **Real-time Location Tracking**: GPS-based location services for delivery tracking
 - **Delivery Management**: View active deliveries, customer information, and delivery details
 - **Push Notifications**: Real-time notifications for new delivery assignments
-- **Interactive Maps**: Google Maps integration for navigation and route optimization
+- **Interactive Maps**: OpenStreetMap tiles with OSRM routing and Nominatim geocoding
 - **Weather Integration**: OpenWeatherMaps API for weather-aware deliveries
 - **Modern UI**: Built with NativeWind (Tailwind CSS) and React Native Paper
 
@@ -26,7 +26,7 @@ A React Native delivery driver application built with Expo, featuring real-time 
 - **Navigation**: Expo Router with file-based routing
 - **Styling**: NativeWind (Tailwind CSS for React Native)
 - **UI Components**: React Native Paper
-- **Maps**: Google Maps API
+- **Maps**: OpenStreetMap + OSRM + Nominatim
 - **Weather**: OpenWeatherMaps API
 - **Language**: TypeScript
 - **State Management**: React Context API
@@ -61,7 +61,6 @@ A React Native delivery driver application built with Expo, featuring real-time 
    Create a `.env` file in the root directory:
 
    ```env
-   GOOGLE_MAPS_API_KEY=your_google_maps_api_key
    OPENWEATHERMAPS_API_KEY=your_openweather_api_key
    ```
 
@@ -97,14 +96,15 @@ driver_rn_app/
 
 ## 🔧 Configuration
 
-### Google Maps Setup
+### OpenStreetMap Setup
 
-1. Get a Google Maps API key from [Google Cloud Console](https://console.cloud.google.com/)
-2. Enable the following APIs:
-   - Maps SDK for Android/iOS
-   - Geocoding API
-   - Directions API
-3. Add the API key to your `.env` file
+No API key is required for map rendering.
+
+- Tile layer: OpenStreetMap tiles
+- Routing: OSRM public API
+- Geocoding: Nominatim public API
+
+If you move to production scale, switch to hosted/provisioned routing and geocoding services to avoid public API rate limits.
 
 ### Push Notifications
 

@@ -22,6 +22,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { ManualAssign } from "@/components/assign/ManualAssign";
 
 // Mock data based on your schema structure
 const mockData = {
@@ -254,20 +255,9 @@ export default function DeliveryDashboard() {
               Overview of your delivery operations
             </p>
           </div>
-          {/* <div className="flex items-center space-x-3">
-            <select
-              value={selectedTimeRange}
-              onChange={(e) => setSelectedTimeRange(e.target.value)}
-              className="border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="24h">Last 24 Hours</option>
-              <option value="7d">Last 7 Days</option>
-              <option value="30d">Last 30 Days</option>
-            </select>
-            <button className="bg-black text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-gray-800 transition-colors">
-              Refresh Data
-            </button>
-          </div> */}
+          <div className="flex items-center space-x-3">
+            <ManualAssign />
+          </div>
         </div>
       </div>
 

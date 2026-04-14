@@ -84,7 +84,7 @@ This project optimizes parcel delivery routes. The goal is to provide an efficie
 -   **Frontend (Driver):** React Native, Expo
 -   **Database:** PostgreSQL
 -   **Machine Learning:** Python, Reinforcement Learning Libraries (TensorFlow, PyTorch), Google OR-Tools
--   **APIs:** OpenStreetMap API, Google Maps API, Weather API
+-   **APIs:** OpenStreetMap ecosystem (tiles, OSRM routing, Nominatim geocoding), Weather API
 -   **Real-time Communication:** WebSocket (Live location tracking)
 -   **Authentication:** JWT tokens, bcrypt
 -   **Development Tools:** ESLint, Prettier, Android Studio
@@ -155,7 +155,7 @@ This project optimizes parcel delivery routes. The goal is to provide an efficie
 - Python (v3.8 or higher)
 - Android Studio with Android emulator
 - Expo CLI
-- All the env variables are filled(mainly the google maps api, weather api keys etc.)
+- All the env variables are filled (mainly weather API keys and other service credentials)
 
 ### 1. Admin Frontend (Next.js)
 

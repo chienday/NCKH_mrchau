@@ -11,7 +11,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ActivityIndicator } from "react-native-paper";
-import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from "react-native-maps";
+import MapView, { Marker, Polyline, UrlTile } from "react-native-maps";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { MaterialIcons, MaterialCommunityIcons, Ionicons } from "@expo/vector-icons";
 import { getRouteByDriverIdAndDate } from "@/Lib/fetchDataServices";
@@ -380,7 +380,7 @@ const calculateDuration = (startTime: string, endTime: string) => {
     //         >
     //           <MapView
     //             ref={mapRef}
-    //             provider={PROVIDER_GOOGLE}
+    //             using OSM tiles
     //             style={{ flex: 1 }}
     //             initialRegion={{
     //               latitude: 13.3479,
@@ -747,7 +747,6 @@ const calculateDuration = (startTime: string, endTime: string) => {
 
               <MapView
                 ref={mapRef}
-                provider={PROVIDER_GOOGLE}
                 style={{ height: screenHeight * 0.6 }} // 60% of screen height
                 initialRegion={{
                   latitude: 13.3479,
@@ -758,6 +757,10 @@ const calculateDuration = (startTime: string, endTime: string) => {
                 showsUserLocation
                 showsMyLocationButton
               >
+                <UrlTile
+                  urlTemplate="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+                  maximumZ={19}
+                />
                 {/* Route Polyline */}
                 {selectedRoute.route_details.route_geometry.waypoints.length >
                   1 && (
