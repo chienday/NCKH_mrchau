@@ -55,7 +55,7 @@ interface OrderHistoryResponse extends ResponseData {
   };
 }
 export async function getOrderHistory() {
-  const res = await axios.get(`${backendURL}/delivery/orderhistory`);
+  const res = await axios.get(`${backendURL}/deliveries/orderhistory`);
   const data: OrderHistoryResponse = res.data;
   console.log("Order History Data:", data);
   if (data.success) {
@@ -73,7 +73,7 @@ export async function getAllCustomers() {
 }
 
 export async function createOrder(orderData: any) {
-  const res = await axios.post(`${backendURL}/delivery`, orderData);
+  const res = await axios.post(`${backendURL}/deliveries`, orderData);
   if (res.data.success) {
     return res.data.data;
   }
@@ -163,7 +163,7 @@ export async function getTomorrowScheduledDeliveries(Date: string) {
   // const formattedDate = "2025-05-26";
 
   //!IMP-> we expect to get proper date i.e for assign one day next ka and for customer two days next ka in YYYY-MM-DD format
-  const res = await axios.get(`${backendURL}/delivery?date=${Date}`);
+  const res = await axios.get(`${backendURL}/deliveries?date=${Date}`);
   const data: getTomorrowScheduledDeliveriesResponse = res.data;
   if (data.success) {
     return data.data;
@@ -171,6 +171,130 @@ export async function getTomorrowScheduledDeliveries(Date: string) {
   throw new Error(data.message);
 }
 
+
+// ============================================================
+// OSRM-based routing (free, no API key required)
+// ============================================================
+export async function getPolylineFromOSRM(
+  routeData: RouteResponse[],
+  driverId: string,
+  drivers: getAllDrivers[]
+): Promise<[number, number][][]> {
+  try {
+    console.log("Route Data (OSRM):", routeData);
+    if (!routeData || routeData.length === 0) {
+      console.error("No route data available");
+      return [];
+    }
+
+    // Sort route data by sequence
+    const sortedRouteData = [...routeData].sort(
+      (a, b) => a.sequence - b.sequence
+    );
+
+    // Find the driver
+    const driver = drivers.find((d) => d.driver_id === driverId);
+
+    if (
+      !driver ||
+      !driver.driver_location ||
+      driver.driver_location.length === 0
+    ) {
+      console.error(
+        "Driver not found or no location available for ID:",
+        driverId
+      );
+      return [];
+    }
+
+    // Driver's starting location
+    const startLocation: [number, number] = [
+      driver.driver_location[0].longitude,
+      driver.driver_location[0].latitude,
+    ]; // OSRM uses [lng, lat]
+
+    // Create all route segments: start -> delivery1 -> delivery2 -> ... -> deliveryN
+    const allPoints: [number, number][] = [
+      startLocation,
+      ...sortedRouteData.map(
+        (point) => [point.longitude, point.latitude] as [number, number]
+      ),
+    ];
+
+    // Validate points
+    const validPoints = allPoints.filter(
+      ([lng, lat]) =>
+        !isNaN(lng) && !isNaN(lat) &&
+        lat >= -90 && lat <= 90 &&
+        lng >= -180 && lng <= 180
+    );
+
+    if (validPoints.length < 2) {
+      console.error("Not enough valid coordinates for routing");
+      return [];
+    }
+
+    // Fetch polylines segment by segment
+    const polylinePromises: Promise<[number, number][] | null>[] = [];
+
+    for (let i = 0; i < validPoints.length - 1; i++) {
+      const origin = validPoints[i];
+      const destination = validPoints[i + 1];
+
+      polylinePromises.push(
+        fetchOSRMRoute(origin, destination).catch((error) => {
+          console.error(`Error fetching OSRM route for segment ${i}:`, error);
+          return null;
+        })
+      );
+    }
+
+    const responses = await Promise.allSettled(polylinePromises);
+
+    const polylines: [number, number][][] = responses
+      .map((result) => {
+        if (result.status === "fulfilled" && result.value && result.value.length > 0) {
+          return result.value;
+        }
+        return null;
+      })
+      .filter((p): p is [number, number][] => p !== null);
+
+    console.log(
+      `Successfully generated ${polylines.length} OSRM polyline segment(s) out of ${validPoints.length - 1} requested`
+    );
+
+    return polylines;
+  } catch (error) {
+    console.error("Error fetching polylines from OSRM:", error);
+    return [];
+  }
+}
+
+// Helper function to call OSRM routing API (free, no API key needed)
+async function fetchOSRMRoute(
+  origin: [number, number], // [lng, lat]
+  destination: [number, number] // [lng, lat]
+): Promise<[number, number][]> {
+  const url = `https://router.project-osrm.org/route/v1/driving/${origin[0]},${origin[1]};${destination[0]},${destination[1]}?overview=full&geometries=geojson`;
+
+  const response = await axios.get(url, { timeout: 10000 });
+
+  if (
+    response.data &&
+    response.data.routes &&
+    response.data.routes.length > 0
+  ) {
+    // OSRM returns coordinates as [lng, lat], Leaflet needs [lat, lng]
+    const coordinates: [number, number][] =
+      response.data.routes[0].geometry.coordinates.map(
+        (coord: [number, number]) => [coord[1], coord[0]] as [number, number]
+      );
+    return coordinates;
+  }
+
+  return [];
+}
 
 // export async function getPolylineFromGoogleMaps(
 //   routeData: RouteResponse[],
@@ -849,7 +973,7 @@ export async function getOptimizedPolylineFromGoogleMaps(
 
 export async function fetchDeliveryByDeliveryId(deliveryId: string){
   try {
-    const res = await axios.get(`${backendURL}/delivery/${deliveryId}`);
+    const res = await axios.get(`${backendURL}/deliveries/${deliveryId}`);
     const resData =  res.data;
     if(resData.success){
       return resData.data;

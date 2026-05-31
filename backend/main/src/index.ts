@@ -1,3 +1,4 @@
+import "dotenv/config";
 import express, { urlencoded, json } from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
@@ -27,16 +28,24 @@ app.get("/", (req, res) => {
 
 app.use("/api/auth",authRouter);
 app.use("/api/drivers", driverRouter);
-app.use("/api/delivery", deliveryRouter);
+app.use("/api/deliveries", deliveryRouter);
 app.use("/api/customer", customerRouter);
 app.use("/api/routes", routeRouter);
 app.use("/api/dashboard", dashboardRouter);
 app.use("/api/admin", adminRouter);
 app.use("/api/email", emailRouter);
 
-app.listen(port, () => {
-  console.log(`Server is listening at port ${port}`);
-});
+const startServer = async () => {
+  try {
+    await app.listen(port);
+    console.log(`Server is listening at port ${port}`);
+  } catch (error) {
+    console.error("Failed to start server:", error);
+    process.exit(1);
+  }
+};
+
+startServer();
 
 //each shd return success,message,data or error
 //each will have res.status.json then will have return

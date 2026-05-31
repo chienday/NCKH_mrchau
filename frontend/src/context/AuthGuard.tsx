@@ -2,7 +2,7 @@
 
 import { useAuth } from "@/context/AuthContext"; // Adjust path as needed
 import { useRouter, usePathname } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 interface AuthGuardProps {
   children: React.ReactNode;
@@ -12,6 +12,7 @@ export default function AuthGuard({ children }: AuthGuardProps) {
   const { isAuthenticated, isMainLoading } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
+  const [isHydrated, setIsHydrated] = useState(false);
 
   // Define public routes that don't require authentication
   const publicRoutes = ["/", "/login"];
@@ -20,8 +21,12 @@ export default function AuthGuard({ children }: AuthGuardProps) {
   const authRoutes = ["/", "/login"];
 
   useEffect(() => {
+    setIsHydrated(true);
+  }, []);
+
+  useEffect(() => {
     // Don't do anything while loading
-    if (isMainLoading) return;
+    if (isMainLoading || !isHydrated) return;
 
     const isPublicRoute = publicRoutes.includes(pathname);
     const isAuthRoute = authRoutes.includes(pathname);
@@ -36,6 +41,10 @@ export default function AuthGuard({ children }: AuthGuardProps) {
   }, [isAuthenticated, isMainLoading, pathname, router]);
 
   // Show loading while checking authentication
+  if (!isHydrated) {
+    return null;
+  }
+
   if (isMainLoading) {
     return (
       <div className="flex items-center justify-center min-h-screen">

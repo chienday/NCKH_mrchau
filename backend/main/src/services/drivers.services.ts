@@ -38,36 +38,53 @@ export async function getAllDriversService(){
           },
         }
       });
-      const driverRatings = await prisma.feedback.aggregate({
+      if (drivers.length === 0) {
+        return [];
+      }
+
+      const driverIds = drivers.map((driver) => driver.driver_id);
+
+      const driverRatings = await prisma.feedback.groupBy({
+        by: ["driver_id"],
         _avg: {
-          rating: true
+          rating: true,
         },
         where: {
           driver_id: {
-            in: drivers.map((driver) => driver.driver_id)
-          }
-        }
+            in: driverIds,
+          },
+        },
       });
-      const completedDeliveries = await prisma.orderHistory.aggregate({
+
+      const completedDeliveries = await prisma.orderHistory.groupBy({
+        by: ["driver_id"],
         _count: {
-          delivery_id: true
+          delivery_id: true,
         },
         where: {
           driver_id: {
-            in: drivers.map((driver) => driver.driver_id)
-          }
-        }
+            in: driverIds,
+          },
+        },
       });
+
+      const ratingByDriver = new Map(
+        driverRatings.map((row) => [row.driver_id, row._avg.rating])
+      );
+      const completedByDriver = new Map(
+        completedDeliveries.map((row) => [row.driver_id, row._count.delivery_id])
+      );
+
       const driverandRatings = drivers.map((driver) => {
-        const rating = driverRatings._avg.rating;
-        const completed = completedDeliveries._count.delivery_id;
+        const rating = ratingByDriver.get(driver.driver_id) ?? null;
+        const completed = completedByDriver.get(driver.driver_id) ?? 0;
         return {
           ...driver,
           rating: rating,
-          completed_deliveries: completed
-        }
-      })
-    return driverandRatings;
+          completed_deliveries: completed,
+        };
+      });
+      return driverandRatings;
 }
 
 export async function getDriverByIdService(id:string){
